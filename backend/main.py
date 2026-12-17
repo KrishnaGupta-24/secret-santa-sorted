@@ -1,50 +1,45 @@
 
-from algorithms.matching import generate_assignments
+from algorithms.dropout import handle_dropout
 
 
-participants = [
-    "Krishna",
-    "Aman",
-    "Rahul",
-    "Priya",
-    "Neha"
-]
+assignments = {
+    "Krishna": "Rahul",
+    "Rahul": "Priya",
+    "Priya": "Aman",
+    "Aman": "Neha",
+    "Neha": "Krishna"
+}
 
-restrictions = [
-    ("Krishna", "Aman"),
-    ("Aman", "Krishna"),
-    ("Rahul", "Priya")
-]
+restrictions = []
+
+print("\nOriginal Assignments:")
+
+for giver, receiver in assignments.items():
+    print(f"{giver} -> {receiver}")
+
+dropout = "Rahul"
 
 try:
 
-    assignments = generate_assignments(
-        participants,
+    result = handle_dropout(
+        assignments,
+        dropout,
         restrictions
     )
 
-    print("\nSecret Santa Assignments")
-    print("------------------------")
+    print(f"\n{dropout} has left the event.")
 
-    for giver, receiver in assignments.items():
+    print("\nStrategy:", result["strategy"])
+
+    print("\nUpdated Assignments:")
+
+    for giver, receiver in result["assignments"].items():
         print(f"{giver} -> {receiver}")
 
-    # Validate the result
-    assert set(assignments.keys()) == set(participants)
-
-    assert set(assignments.values()) == set(participants)
-
-    assert all(
-        giver != receiver
-        for giver, receiver in assignments.items()
+    print(
+        "\nChanged Participants:",
+        result["changed_participants"]
     )
-
-    assert all(
-        (giver, receiver) not in restrictions
-        for giver, receiver in assignments.items()
-    )
-
-    print("\nAll validation checks passed!")
 
 except ValueError as e:
 

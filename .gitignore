@@ -239,3 +239,7 @@ dist/
 
 # IDE
 .vscode/
+# AWS Lambda deployment artifacts
+backend/deployment/
+backend/lambda_deployment.zip
+backend/test_event.py

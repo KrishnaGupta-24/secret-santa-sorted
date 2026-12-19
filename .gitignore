@@ -243,3 +243,13 @@ dist/
 backend/deployment/
 backend/lambda_deployment.zip
 backend/test_event.py
+# Frontend dependencies
+node_modules/
+
+# Frontend build files
+dist/
+
+# Environment variables
+.env
+.env.*
+!.env.example

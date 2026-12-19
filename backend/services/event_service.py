@@ -1,7 +1,8 @@
 
 import secrets
 import string
-
+from boto3.dynamodb.conditions import Attr
+from services.dynamodb import events_table, participants_table
 from datetime import datetime, timezone, date
 from decimal import Decimal
 from botocore.exceptions import ClientError
@@ -108,3 +109,43 @@ def create_event(event_name, organizer_id,
             raise
 
     raise RuntimeError("Unable to generate unique event ID")
+def get_user_events(user_id):
+    events = []
+
+    scan_params = {
+        "FilterExpression": (
+            Attr("user_id").eq(user_id)
+            & Attr("participant_status").eq("ACTIVE")
+        )
+    }
+
+    while True:
+        result = participants_table.scan(**scan_params)
+
+        for participant in result.get("Items", []):
+            event_id = participant["event_id"]
+
+            response = events_table.get_item(
+                Key={"event_id": event_id}
+            )
+
+            event = response.get("Item")
+
+            if event:
+                events.append({
+                    "event_id": event["event_id"],
+                    "event_name": event["event_name"],
+                    "budget": event["budget"],
+                    "exchange_date": event["exchange_date"],
+                    "status": event["status"],
+                    "role": participant.get("role", "PARTICIPANT")
+                })
+
+        if "LastEvaluatedKey" not in result:
+            break
+
+        scan_params["ExclusiveStartKey"] = result["LastEvaluatedKey"]
+
+    events.sort(key=lambda event: event["exchange_date"])
+
+    return events

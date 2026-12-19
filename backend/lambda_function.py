@@ -2,7 +2,7 @@
 import json
 import logging
 import base64
-
+from services.event_service import get_user_events
 from decimal import Decimal
 from botocore.exceptions import ClientError
 
@@ -142,6 +142,10 @@ def lambda_handler(event, context):
 
             return response(201, result)
 
+        if method == "GET" and path == "/events":
+            return response(200, {
+            "events": get_user_events(user_id)
+        })
         # Join event
         if method == "POST" and path == "/events/join":
 
@@ -183,7 +187,11 @@ def lambda_handler(event, context):
                     "budget": item["budget"],
                     "exchange_date": item["exchange_date"],
                     "status": item["status"],
-                    "invite_code": item["invite_code"]
+                    "invite_code": item["invite_code"],
+                    "restrictions": (item.get("restrictions", [])
+                                     if item["organizer_id"] == user_id
+                                     else []
+                                    ),
                 })
 
             # Get participants

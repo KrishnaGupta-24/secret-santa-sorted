@@ -7,7 +7,7 @@ from decimal import Decimal
 from botocore.exceptions import ClientError
 
 from services.event_service import create_event
-
+from services.event_service import cancel_event
 from services.participant_service import (
     join_event,
     get_participants
@@ -84,7 +84,8 @@ def get_user_id(event):
 
 # Verify active event membership
 def require_membership(event_id, user_id):
-
+    
+    
     participant = participants_table.get_item(
         Key={
             "event_id": event_id,
@@ -92,7 +93,7 @@ def require_membership(event_id, user_id):
         },
         ConsistentRead=True
     ).get("Item")
-
+    
     if (
         not participant
         or participant["participant_status"] != "ACTIVE"
@@ -163,6 +164,19 @@ def lambda_handler(event, context):
             event_id = parts[1]
 
             require_membership(event_id, user_id)
+            event_data = events_table.get_item(
+                Key={"event_id": event_id},
+                ConsistentRead=True
+            ).get("Item")
+
+            if not event_data:
+                return response(404, {"error": "Event not found"})
+
+            if event_data["status"] == "CANCELLED":
+                if not (method == "GET" and len(parts) == 2):
+                    return response(400, {
+                        "error": "This event has been cancelled"
+                    })
 
             action = parts[2] if len(parts) == 3 else None
 
@@ -271,7 +285,9 @@ def lambda_handler(event, context):
                 )
 
                 return response(200, result)
-
+            if len(parts) == 3 and parts[2] == "cancel" and method == "POST":
+                result = cancel_event(event_id, user_id)
+                return response(200, result)
         return response(404, {
             "error": "Endpoint not found"
         })

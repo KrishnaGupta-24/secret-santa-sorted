@@ -1,8 +1,10 @@
-
 from datetime import datetime, timezone
 from botocore.exceptions import ClientError
 
-from services.dynamodb import participants_table
+from services.dynamodb import (
+    participants_table,
+    events_table
+)
 
 
 def update_wishlist(event_id, user_id, wishlist):
@@ -28,41 +30,81 @@ def update_wishlist(event_id, user_id, wishlist):
         if item and item not in cleaned_wishlist:
             cleaned_wishlist.append(item)
 
+    updated_at = datetime.now(timezone.utc).isoformat()
+
     try:
-        response = participants_table.update_item(
-            Key={
-                "event_id": event_id,
-                "user_id": user_id
-            },
-            UpdateExpression=(
-                "SET wishlist = :wishlist, "
-                "updated_at = :updated_at"
-            ),
-            ConditionExpression=(
-                "attribute_exists(user_id) AND "
-                "participant_status = :active"
-            ),
-            ExpressionAttributeValues={
-                ":wishlist": cleaned_wishlist,
-                ":updated_at": datetime.now(
-                    timezone.utc
-                ).isoformat(),
-                ":active": "ACTIVE"
-            },
-            ReturnValues="UPDATED_NEW"
+        participants_table.meta.client.transact_write_items(
+            TransactItems=[
+                {
+                    "ConditionCheck": {
+                        "TableName": events_table.name,
+                        "Key": {
+                            "event_id": event_id
+                        },
+                        "ConditionExpression": (
+                            "attribute_exists(event_id) AND "
+                            "(#s = :open OR #s = :drawn)"
+                        ),
+                        "ExpressionAttributeNames": {
+                            "#s": "status"
+                        },
+                        "ExpressionAttributeValues": {
+                            ":open": "OPEN",
+                            ":drawn": "DRAWN"
+                        }
+                    }
+                },
+                {
+                    "Update": {
+                        "TableName": participants_table.name,
+                        "Key": {
+                            "event_id": event_id,
+                            "user_id": user_id
+                        },
+                        "UpdateExpression": (
+                            "SET wishlist = :wishlist, "
+                            "updated_at = :updated_at"
+                        ),
+                        "ConditionExpression": (
+                            "attribute_exists(user_id) AND "
+                            "participant_status = :active"
+                        ),
+                        "ExpressionAttributeValues": {
+                            ":wishlist": cleaned_wishlist,
+                            ":updated_at": updated_at,
+                            ":active": "ACTIVE"
+                        }
+                    }
+                }
+            ]
         )
 
     except ClientError as error:
 
         if (
             error.response["Error"]["Code"]
-            == "ConditionalCheckFailedException"
+            == "TransactionCanceledException"
         ):
-            raise ValueError("Participant not found or inactive")
+            reasons = error.response.get(
+                "CancellationReasons", []
+            )
+
+            if reasons and reasons[0].get("Code") == "ConditionalCheckFailed":
+                raise ValueError(
+                    "Event is cancelled or unavailable"
+                )
+
+            if len(reasons) > 1 and reasons[1].get("Code") == "ConditionalCheckFailed":
+                raise ValueError(
+                    "Participant not found or inactive"
+                )
 
         raise
 
-    return response["Attributes"]
+    return {
+        "wishlist": cleaned_wishlist,
+        "updated_at": updated_at
+    }
 
 
 def get_wishlist(event_id, user_id):

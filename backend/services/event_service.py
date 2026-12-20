@@ -149,3 +149,50 @@ def get_user_events(user_id):
     events.sort(key=lambda event: event["exchange_date"])
 
     return events
+def cancel_event(event_id, organizer_id):
+    event = events_table.get_item(
+        Key={"event_id": event_id},
+        ConsistentRead=True
+    ).get("Item")
+
+    if not event:
+        raise ValueError("Event not found")
+
+    if event["organizer_id"] != organizer_id:
+        raise PermissionError(
+            "Only the organizer can cancel the event"
+        )
+
+    if event["status"] == "CANCELLED":
+        raise ValueError("Event is already cancelled")
+
+    if event["status"] not in ("OPEN", "DRAWN"):
+        raise ValueError("Event cannot be cancelled")
+
+    events_table.update_item(
+        Key={"event_id": event_id},
+        UpdateExpression="SET #s = :cancelled ADD #v :one",
+        ConditionExpression=(
+            "organizer_id = :organizer "
+            "AND #v = :current_version "
+            "AND (#s = :open OR #s = :drawn)"
+        ),
+        ExpressionAttributeNames={
+            "#s": "status",
+            "#v": "version"
+        },
+        ExpressionAttributeValues={
+            ":cancelled": "CANCELLED",
+            ":organizer": organizer_id,
+            ":current_version": event["version"],
+            ":one": 1,
+            ":open": "OPEN",
+            ":drawn": "DRAWN"
+        }
+    )
+
+    return {
+        "event_id": event_id,
+        "status": "CANCELLED",
+        "message": "Event cancelled successfully"
+    }

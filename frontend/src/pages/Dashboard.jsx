@@ -197,9 +197,19 @@ export default function Dashboard() {
                       <Gift size={28} />
                     </div>
 
-                    <span className="bg-green-100 text-green-800 text-xs font-semibold px-3 py-1.5 rounded-full">
-                      {event.status}
-                    </span>
+                    <span
+  className={`text-xs font-semibold px-3 py-1.5 rounded-full ${
+    event.status === "CANCELLED"
+      ? "bg-red-100 text-red-800"
+      : event.status === "DRAWN"
+      ? "bg-blue-100 text-blue-800"
+      : event.status === "OPEN"
+      ? "bg-green-100 text-green-800"
+      : "bg-gray-100 text-gray-800"
+  }`}
+>
+  {event.status}
+</span>
 
                   </div>
 
@@ -227,8 +237,11 @@ export default function Dashboard() {
                   </div>
 
                   <div className="border-t border-gray-100 mt-5 pt-4 flex justify-between items-center text-[#991B1B] font-semibold">
-                    View Event
-                    <ArrowRight size={18} />
+                    {event.status === "CANCELLED"
+  ? "View Cancelled Event"
+  : "View Event"}
+
+<ArrowRight size={18} />
                   </div>
 
                 </Link>

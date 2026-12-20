@@ -14,12 +14,14 @@ import {
   ShieldCheck,
   Eye,
   LogOut,
+  XCircle,
 } from "lucide-react";
 
 import { useAuth } from "../context/AuthContext";
 import {
   getEvent,
   getParticipants,
+  cancelEvent,
 } from "../services/eventService";
 import { getErrorMessage } from "../utils/errorHandler";
 
@@ -33,26 +35,30 @@ export default function EventDetails() {
   const [error, setError] = useState("");
   const [copied, setCopied] = useState(false);
 
+  const [cancelling, setCancelling] = useState(false);
+
   const isOrganizer = event?.organizer_id === user?.userId;
   const isOpen = event?.status === "OPEN";
+  const isCancelled = event?.status === "CANCELLED";
 
   const loadEvent = useCallback(async () => {
     try {
       setLoading(true);
       setError("");
 
-      const [eventData, participantData] = await Promise.all([
-        getEvent(eventId),
-        getParticipants(eventId),
-      ]);
+      const eventData = await getEvent(eventId);
+      const currentEvent = eventData.event || eventData;
+      setEvent(currentEvent);
+      setParticipants([]);
 
-      setEvent(eventData.event || eventData);
-
-      setParticipants(
-        Array.isArray(participantData)
-          ? participantData
-          : participantData.participants || []
-      );
+      if (currentEvent.status !== "CANCELLED") {
+        const participantData = await getParticipants(eventId);
+        setParticipants(
+          Array.isArray(participantData)
+            ? participantData
+            : participantData.participants || []
+        );
+      }
 
     } catch (err) {
       setError(getErrorMessage(err));
@@ -64,6 +70,27 @@ export default function EventDetails() {
   useEffect(() => {
     loadEvent();
   }, [loadEvent]);
+
+  async function handleCancelEvent() {
+    if (!isOrganizer || isCancelled || cancelling) return;
+
+    const confirmed = window.confirm(
+      "Cancel this event for everyone? All assignments will become unavailable. This action cannot be undone."
+    );
+    if (!confirmed) return;
+
+    try {
+      setCancelling(true);
+      setError("");
+      await cancelEvent(eventId);
+      setEvent((previous) => ({ ...previous, status: "CANCELLED" }));
+      setParticipants([]);
+    } catch (err) {
+      setError(getErrorMessage(err));
+    } finally {
+      setCancelling(false);
+    }
+  }
 
   async function copyInviteCode() {
     try {
@@ -214,7 +241,9 @@ export default function EventDetails() {
               <span className="bg-white/15 rounded-full px-4 py-1.5 text-sm font-medium">
                 {event.status === "OPEN"
                   ? "Open for Participants"
-                  : "Assignments Drawn"}
+                  : isCancelled
+                    ? "Cancelled"
+                    : "Assignments Drawn"}
               </span>
 
               <span className="bg-yellow-300 text-green-950 rounded-full px-4 py-1.5 text-sm font-semibold">
@@ -239,10 +268,12 @@ export default function EventDetails() {
                 {event.exchange_date}
               </span>
 
-              <span className="flex items-center gap-2">
-                <Users size={20} />
-                {participants.length} Participants
-              </span>
+              {!isCancelled && (
+                <span className="flex items-center gap-2">
+                  <Users size={20} />
+                  {participants.length} Participants
+                </span>
+              )}
 
             </div>
 
@@ -284,6 +315,17 @@ export default function EventDetails() {
           </section>
         )}
 
+        {isCancelled && (
+          <section role="status" className="bg-red-50 border border-red-200 text-red-800 rounded-2xl p-7 mt-8">
+            <h2 className="flex items-center gap-2 text-2xl font-bold">
+              <XCircle size={26} /> Event Cancelled
+            </h2>
+            <p className="mt-3">This event has been cancelled by the organizer. Gift assignments and other event actions are no longer available.</p>
+          </section>
+        )}
+
+        {!isCancelled && (
+          <>
         {/* Participants */}
 
         <section className="bg-white border border-gray-200 rounded-2xl p-7 mt-8 shadow-sm">
@@ -409,6 +451,26 @@ export default function EventDetails() {
           </div>
 
         </section>
+
+        {isOrganizer && (isOpen || event.status === "DRAWN") && (
+          <section className="bg-white border border-red-200 rounded-2xl p-7 mt-8">
+            <h2 className="text-xl font-bold text-[#991B1B]">Cancel Event</h2>
+            <p className="text-gray-600 mt-2 mb-5">
+              End this event for all participants. This action cannot be undone.
+            </p>
+            <button
+              type="button"
+              onClick={handleCancelEvent}
+              disabled={cancelling}
+              className="inline-flex items-center gap-2 bg-[#991B1B] text-white px-5 py-3 rounded-xl font-medium disabled:opacity-50"
+            >
+              <XCircle size={20} />
+              {cancelling ? "Cancelling..." : "Cancel Event"}
+            </button>
+          </section>
+        )}
+          </>
+        )}
 
       </div>
 

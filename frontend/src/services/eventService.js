@@ -93,3 +93,7 @@ export async function getUserEvents() {
   const response = await api.get("/events");
   return response.data;
 }
+export const cancelEvent = async (eventId) => {
+    const response = await api.post(`/events/${eventId}/cancel`);
+    return response.data;
+};

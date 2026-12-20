@@ -96,10 +96,12 @@ B.Tech Computer Science and Engineering
 
 Built for AWS Winter Hacks 2026.
 
+
 ## 📜 License
 
 MIT License
 
 ---
+🎥 [Watch Demo Video](https://youtu.be/oFkPljXcx8k)
 
 🎄 Making Secret Santa smarter, simpler and more enjoyable.
